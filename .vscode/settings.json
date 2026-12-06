@@ -1,0 +1,29 @@
+{
+    "files.watcherExclude": {
+        "**/.venv/**": true,
+        "**/models/**": true,
+        "**/pip-cache/**": true,
+        "**/temp/**": true,
+        "**/output/**": true,
+        "**/__pycache__/**": true
+    },
+    "search.exclude": {
+        "**/.venv": true,
+        "**/models": true,
+        "**/pip-cache": true,
+        "**/temp": true,
+        "**/output": true,
+        "**/__pycache__": true
+    },
+    "python.analysis.indexing": false,
+    "python.analysis.diagnosticMode": "openFilesOnly",
+    "python.analysis.exclude": [
+        "**/.venv/**",
+        "**/models/**",
+        "**/pip-cache/**",
+        "**/temp/**",
+        "**/output/**",
+        "**/__pycache__/**"
+    ],
+    "python.terminal.useEnvFile": true
+}
