@@ -34,45 +34,53 @@ Simple AI Music Studio es una aplicación de escritorio para Windows que permite
 
 Instala Git y Python 3.11 de 64 bits y abre PowerShell.
 
-**1. Clona el repositorio y crea el entorno virtual**
+### 1. Clona el repositorio
 
 ```powershell
-$RepositoryUrl = Read-Host 'Repository clone URL'
-git clone $RepositoryUrl Simple-AI-Music-Studio
+git clone https://github.com/MaximoBueno/Simple-AI-Music-Studio.git
+```
+
+### 2. Entra al directorio del proyecto
+
+```powershell
 Set-Location Simple-AI-Music-Studio
+```
+
+### 3. Crea el entorno virtual
+
+```powershell
 py -3.11 -m venv .venv
+```
+
+### 4. Activa el entorno virtual
+
+```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Si PowerShell bloquea la activación, usa `.\.venv\Scripts\python.exe` en lugar de `python` en los pasos siguientes.
-
-**2. Configura las rutas de almacenamiento para esta sesión de PowerShell**
-
-Ejecuta estos comandos desde la raíz del proyecto. La aplicación puede funcionar sin un archivo `.env`.
-
-```powershell
-$ProjectRoot = (Get-Location).Path
-$env:HF_HOME = Join-Path $ProjectRoot 'models'
-$env:PIP_CACHE_DIR = Join-Path $ProjectRoot 'pip-cache'
-$env:TEMP = Join-Path $ProjectRoot 'temp'
-$env:TMP = $env:TEMP
-New-Item -ItemType Directory -Force -Path $env:HF_HOME, $env:PIP_CACHE_DIR, $env:TEMP | Out-Null
-```
-
-**3. Instala PyTorch para CPU y el resto de las dependencias**
+### 5. Instala PyTorch para CPU
 
 ```powershell
 python -m pip install "torch==2.15.0" --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
 ```
 
-**4. Descarga MusicGen Small e inicia la aplicación**
+### 6. Instala las dependencias
+
+```powershell
+pip install -r requirements.txt
+```
+
+### 7. Descarga MusicGen Small
 
 ```powershell
 python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='facebook/musicgen-small', local_dir='models/musicgen-small', allow_patterns=['*.json', 'model.safetensors', 'spiece.model'])"
-python main.py
 ```
 
+### 8. Inicia la aplicación
+
+```powershell
+python main.py
+```
 ## Inicio rápido
 
 1. Abre **Generador musical**, elige **Nueva pista**, escribe una descripción, selecciona la duración y pulsa **Generar pista**.
@@ -130,3 +138,16 @@ Consulta [LICENSE](LICENSE) para más detalles.
 Los pesos de MusicGen Small están sujetos a su propia licencia [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
 Gracias a los colaboradores de MusicGen, Hugging Face, PyTorch y Qt for Python.
+
+## Configuración opcional de almacenamiento
+
+Ejecuta este bloque desde la raíz del proyecto antes de instalar las dependencias o descargar el modelo si quieres usar carpetas locales de caché y archivos temporales en la sesión de PowerShell.
+
+```powershell
+$ProjectRoot = (Get-Location).Path
+$env:HF_HOME = Join-Path $ProjectRoot 'models'
+$env:PIP_CACHE_DIR = Join-Path $ProjectRoot 'pip-cache'
+$env:TEMP = Join-Path $ProjectRoot 'temp'
+$env:TMP = $env:TEMP
+New-Item -ItemType Directory -Force -Path $env:HF_HOME, $env:PIP_CACHE_DIR, $env:TEMP | Out-Null
+```
