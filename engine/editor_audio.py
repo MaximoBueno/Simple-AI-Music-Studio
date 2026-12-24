@@ -8,7 +8,7 @@ from math import gcd
 import numpy as np
 
 from scipy.io.wavfile import read, write
-from scipy.signal import resample_poly
+from scipy.signal import butter, resample_poly, sosfilt
 
 from engine.config import BASE_DIR
 
@@ -96,6 +96,9 @@ class ClipAudio:
         repr=False
     )
 
+    fade_in: float = 0.0
+    fade_out: float = 0.0
+
     def __post_init__(self):
 
         self.ruta = Path(self.ruta)
@@ -127,7 +130,8 @@ class ClipAudio:
 
         return self.posicion + self.duracion
 
-    def obtener_audio(self):
+    @property
+    def limites_audio(self):
 
         inicio = int(
             self.recorte_inicio * SAMPLE_RATE
@@ -141,10 +145,20 @@ class ClipAudio:
 
         fin = max(inicio, min(fin, len(self.datos)))
 
-        return (
-            self.datos[inicio:fin]
-            * self.volumen
-        )
+        return inicio, fin
+
+    def obtener_audio(self):
+        inicio, fin = self.limites_audio
+        audio = self.datos[inicio:fin] * self.volumen
+
+        entrada = min(len(audio), round(self.fade_in * SAMPLE_RATE))
+        salida = min(len(audio), round(self.fade_out * SAMPLE_RATE))
+        if entrada:
+            audio[:entrada] *= np.linspace(0, 1, entrada)[:, None]
+        if salida:
+            audio[-salida:] *= np.linspace(1, 0, salida)[:, None] if salida > 1 else 0
+
+        return audio
 
     def mover(self, posicion):
 
@@ -183,6 +197,13 @@ class EditorAudio:
     def __init__(self):
 
         self.clips = []
+        self.volumen_pistas = {}
+        self.crossfade = False
+        self.ecualizacion = (0.0, 0.0, 0.0)
+        self.reverberacion = 0.0
+        self.delay = 0.0
+        self.tempo = 100
+        self.normalizar = False
 
     def agregar_clip(
         self,
@@ -245,6 +266,31 @@ class EditorAudio:
             default=0.0
         )
 
+    @property
+    def reflexiones(self):
+        ecos = []
+        if self.reverberacion:
+            ecos.extend(
+                (round(segundos * SAMPLE_RATE), self.reverberacion * ganancia)
+                for segundos, ganancia in (
+                    (0.023, 0.42), (0.041, 0.30), (0.067, 0.21),
+                    (0.101, 0.15), (0.149, 0.10), (0.211, 0.06)
+                )
+            )
+        if self.delay:
+            ecos.extend(
+                (round(0.3 * repeticion * SAMPLE_RATE), self.delay * 0.5 ** repeticion)
+                for repeticion in range(1, 5)
+            )
+        return ecos
+
+    @property
+    def duracion_renderizada(self):
+        if not self.clips:
+            return 0.0
+        cola = max((muestras for muestras, _ in self.reflexiones), default=0)
+        return self.duracion_total * 100 / self.tempo + cola / SAMPLE_RATE
+
     def mezclar(self):
 
         if not self.clips:
@@ -253,37 +299,68 @@ class EditorAudio:
                 "No hay pistas en la composición."
             )
 
-        total_muestras = max(
-            int(clip.posicion * SAMPLE_RATE)
-            + len(clip.obtener_audio())
-            for clip in self.clips
-        )
-
-        mezcla = np.zeros(
-            (total_muestras, 2),
-            dtype=np.float32
-        )
-
+        segmentos = []
         for clip in self.clips:
+            inicio = int(clip.posicion * SAMPLE_RATE)
+            recorte_inicio, recorte_fin = clip.limites_audio
+            segmentos.append((clip, inicio, inicio + recorte_fin - recorte_inicio))
 
+        entradas = {}
+        salidas = {}
+        if self.crossfade:
+            anterior_por_pista = {}
+            for clip, inicio, fin in sorted(segmentos, key=lambda segmento: segmento[1]):
+                anterior = anterior_por_pista.get(clip.pista)
+                if anterior:
+                    clip_anterior, comienzo, final = anterior
+                    if comienzo < inicio < final <= fin:
+                        solape = final - inicio
+                        salidas[clip_anterior.id] = solape
+                        entradas[clip.id] = solape
+                anterior_por_pista[clip.pista] = clip, inicio, fin
+
+        mezcla = np.zeros((max(fin for _, _, fin in segmentos), 2), dtype=np.float32)
+        for clip, inicio, fin in segmentos:
             audio = clip.obtener_audio()
+            entrada = entradas.get(clip.id, 0)
+            salida = salidas.get(clip.id, 0)
+            if entrada:
+                audio[:entrada] *= np.linspace(0, 1, entrada)[:, None]
+            if salida:
+                audio[-salida:] *= 1 - np.linspace(0, 1, salida)[:, None]
+            mezcla[inicio:fin] += audio * self.volumen_pistas.get(clip.pista, 1.0)
 
-            inicio = int(
-                clip.posicion * SAMPLE_RATE
+        if not mezcla.size:
+            return mezcla
+
+        if any(self.ecualizacion):
+            graves = sosfilt(butter(2, 250, fs=SAMPLE_RATE, output="sos"), mezcla, axis=0)
+            agudos = sosfilt(
+                butter(2, 4000, btype="highpass", fs=SAMPLE_RATE, output="sos"),
+                mezcla, axis=0
             )
+            medios = mezcla - graves - agudos
+            ganancias = 10 ** (np.asarray(self.ecualizacion) / 20)
+            mezcla = (graves * ganancias[0] + medios * ganancias[1]
+                      + agudos * ganancias[2]).astype(np.float32)
 
-            fin = inicio + len(audio)
+        if self.tempo != 100:
+            divisor = gcd(100, self.tempo)
+            mezcla = resample_poly(mezcla, 100 // divisor, self.tempo // divisor, axis=0)
 
-            mezcla[inicio:fin] += audio
+        reflexiones = self.reflexiones
+        if reflexiones:
+            muestras = len(mezcla)
+            cola = max(desfase for desfase, _ in reflexiones)
+            procesada = np.zeros((muestras + cola, 2), dtype=np.float32)
+            procesada[:muestras] = mezcla
+            for desfase, ganancia in reflexiones:
+                procesada[desfase:desfase + muestras] += mezcla * ganancia
+            mezcla = procesada
 
-        # Evitar saturación al superponer pistas
-        if mezcla.size:
-
-            pico = np.max(np.abs(mezcla))
-
-            if pico > 1.0:
-
-                mezcla /= pico
+        pico = np.max(np.abs(mezcla))
+        if pico > 1.0 or (self.normalizar and pico > 0):
+            mezcla /= pico
 
         return mezcla
 

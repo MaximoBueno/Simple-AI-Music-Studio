@@ -29,6 +29,7 @@ class ClipAudioItem(QGraphicsRectItem):
         super().__init__()
 
         self.clip = clip
+        self.setToolTip(clip.nombre)
         self.timeline = timeline
 
         self.modo = None
@@ -157,7 +158,9 @@ class ClipAudioItem(QGraphicsRectItem):
             ),
             Qt.AlignmentFlag.AlignLeft
             | Qt.AlignmentFlag.AlignVCenter,
-            self.clip.nombre
+            painter.fontMetrics().elidedText(
+                self.clip.nombre, Qt.TextElideMode.ElideRight, max(0, int(rect.width()) - 24)
+            )
         )
 
         # Forma de onda real

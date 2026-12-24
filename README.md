@@ -83,7 +83,7 @@ python main.py
 ```
 ## Quick start
 
-1. Open **Generador musical**, choose **Nueva pista**, enter a prompt, select a duration, and click **Generar pista**.
+1. Open **Crear música** → **Instrumental**, choose **Nueva pista**, enter a prompt, select a duration, and click **Generar pista**.
 2. To extend a track, switch to continuation mode, select a reference from the library, and choose a context length. The new section appears as a separate WAV.
 3. Open **Editor musical** and use **Agregar a composición** to add a library track or **Importar WAV** to add an external file. Arrange the clips on the timeline.
 4. Click **Exportar WAV** to save the mix in `exports/`.
@@ -91,6 +91,12 @@ python main.py
 **Example prompt**
 
 > Dreamy indie pop instrumental with warm electric piano, melodic bass, clean guitar, and a laid-back drum groove.
+
+### Advanced generation and vocals
+
+- In **Por secciones**, enter one description per line. The selected duration applies to each section. Temperature, top-k, guidance, and seed also work for new tracks and continuations.
+- Use **Guardar proyecto** and **Abrir proyecto** to keep editable clips and mix settings. Keep the source WAV files alongside the project or at their original paths.
+- In **Crear música** → **Voz y melodía**, enter an original refrain or write lyrics, split syllables with hyphens, and match the BPM and key to the instrumental. Export a USTX score, open it in OpenUtau, select a compatible voicebank and phonemizer, and render a WAV. Import the WAV at the desired start time to mix it on its own track. OpenUtau and the voicebank are separate installations. [OpenUtau guide](https://openutau.com/) · [DiffSinger](https://github.com/openvpi/DiffSinger)
 
 ## Project structure
 
@@ -109,8 +115,7 @@ Simple-AI-Music-Studio/
 ## Roadmap
 
 - Fades, crossfades, EQ, and other audio effects.
-- Advanced generation settings and section-based composition.
-- Project saving and loading, vocal generation, and additional models.
+- Integrated neural vocal rendering, automatic vocal alignment, and additional models.
 - Windows executable and installer.
 
 ## Troubleshooting

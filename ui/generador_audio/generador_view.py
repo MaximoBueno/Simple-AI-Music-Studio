@@ -3,7 +3,8 @@ import sys
 from pathlib import Path
 from engine.config import BASE_DIR, OUTPUT_DIR
 
-from PySide6.QtCore import QProcess
+from PySide6.QtCore import QProcess, QSize, Qt
+from ui.editor_audio.iconos import icono
 
 from PySide6.QtWidgets import (
     QWidget,
@@ -14,10 +15,19 @@ from PySide6.QtWidgets import (
     QComboBox,
     QPushButton,
     QProgressBar,
-    QMessageBox
+    QMessageBox,
+    QDoubleSpinBox,
+    QSpinBox,
+    QFrame,
+    QButtonGroup,
+    QGridLayout,
+    QScrollArea,
+    QStackedWidget,
+    QSizePolicy,
 )
 
 from ui.generador_audio.biblioteca_view import BibliotecaView
+from ui.voces_view import VocesView
 
 
 class SelectorPistas(QComboBox):
@@ -33,7 +43,7 @@ class SelectorPistas(QComboBox):
 
 class GeneradorView(QWidget):
 
-    def __init__(self):
+    def __init__(self, editor, mostrar_editor):
 
         super().__init__()
 
@@ -62,232 +72,188 @@ class GeneradorView(QWidget):
             self.error_proceso
         )
 
-        self.crear_interfaz()
+        self.crear_interfaz(editor, mostrar_editor)
 
-    def crear_interfaz(self):
+    def crear_interfaz(self, editor, mostrar_editor):
+        fila = QHBoxLayout(self)
+        fila.setContentsMargins(16, 18, 16, 16)
+        fila.setSpacing(22)
 
-        layout = QVBoxLayout(self)
+        panel = QFrame()
+        panel.setObjectName("panelCreacion")
+        columna = QVBoxLayout(panel)
+        columna.setContentsMargins(16, 16, 16, 16)
+        columna.setSpacing(12)
+        selector = QWidget()
+        selector.setObjectName("selectorCreacion")
+        opciones = QHBoxLayout(selector)
+        opciones.setContentsMargins(4, 4, 4, 4)
+        opciones.setSpacing(4)
+        self.selector = QButtonGroup(self)
+        self.paginas = QStackedWidget()
+        self.voces = VocesView(editor, mostrar_editor)
+        instrumental = QWidget()
+        self.crear_instrumental(instrumental)
 
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(12)
+        for indice, (nombre, pagina) in enumerate((
+            ("Instrumental", instrumental),
+            ("Voz y melodía", self.voces),
+        )):
+            boton = QPushButton(nombre)
+            boton.setProperty("modo", True)
+            boton.setCheckable(True)
+            boton.setChecked(indice == 0)
+            self.selector.addButton(boton, indice)
+            opciones.addWidget(boton, 1)
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            scroll.setWidget(pagina)
+            self.paginas.addWidget(scroll)
 
-        titulo = QLabel(
-            "Crear nueva pista musical"
-        )
+        self.selector.idClicked.connect(self.paginas.setCurrentIndex)
+        columna.addWidget(selector)
+        columna.addWidget(self.paginas, 1)
 
-        titulo.setStyleSheet(
-            "font-size: 22px; font-weight: bold;"
-        )
-
-        layout.addWidget(titulo)
-
-        # Modo de generación
-        self.crear_panel_modo(layout)
-
-        # Descripción musical
-        layout.addWidget(
-            QLabel("Descripción musical")
-        )
-
-        self.prompt = QTextEdit()
-
-        self.prompt.setPlaceholderText(
-            "Describe el género, instrumentos, "
-            "ritmo y ambiente de tu composición..."
-        )
-
-        self.prompt.setPlainText(
-            "Dreamy alternative indie pop, "
-            "warm electric piano, melodic bass, "
-            "clean electric guitar, organic drums."
-        )
-
-        self.prompt.setFixedHeight(90)
-
-        layout.addWidget(self.prompt)
-
-        # Configuración de duración
-        configuracion = QHBoxLayout()
-
-        configuracion.addWidget(
-            QLabel("Duración:")
-        )
-
-        self.duracion = QComboBox()
-
-        self.duracion.addItem("5 segundos", 256)
-        self.duracion.addItem("10 segundos", 512)
-        self.duracion.addItem("15 segundos", 768)
-        self.duracion.addItem("20 segundos", 1024)
-
-        self.duracion.setCurrentIndex(2)
-
-        self.duracion.view().setMouseTracking(True)
-        self.duracion.setMaxVisibleItems(10)
-
-        configuracion.addWidget(self.duracion)
-        configuracion.addStretch()
-
-        layout.addLayout(configuracion)
-
-        # Botones
-        botones = QHBoxLayout()
-
-        self.btn_generar = QPushButton(
-            "Generar pista"
-        )
-
-        self.btn_cancelar = QPushButton(
-            "Cancelar"
-        )
-
-        self.btn_cancelar.setEnabled(False)
-
-        self.btn_generar.clicked.connect(
-            self.iniciar_generacion
-        )
-
-        self.btn_cancelar.clicked.connect(
-            self.cancelar_generacion
-        )
-
-        botones.addWidget(self.btn_generar)
-        botones.addWidget(self.btn_cancelar)
-
-        layout.addLayout(botones)
-
-        # Progreso
+        # Mantener la cancelación accesible mientras se edita la letra.
         self.progreso = QProgressBar()
-
-        self.progreso.setValue(0)
-
-        layout.addWidget(self.progreso)
-
-        self.estado = QLabel(
-            "Motor listo para generar"
-        )
-
+        self.progreso.setFixedHeight(5)
+        self.progreso.setTextVisible(False)
+        self.progreso.hide()
+        columna.addWidget(self.progreso)
+        pie = QHBoxLayout()
+        self.estado = QLabel()
+        self.estado.setObjectName("ayuda")
         self.estado.setWordWrap(True)
+        self.estado.setTextFormat(Qt.TextFormat.PlainText)
+        self.estado.hide()
+        pie.addWidget(self.estado, 1)
+        self.btn_cancelar = QPushButton("Cancelar")
+        self.btn_cancelar.setProperty("secundario", True)
+        self.btn_cancelar.clicked.connect(self.cancelar_generacion)
+        self.btn_cancelar.hide()
+        pie.addWidget(self.btn_cancelar)
+        columna.addLayout(pie)
 
-        layout.addWidget(self.estado)
-
-        layout.addSpacing(5)
-
-        # Biblioteca musical
         self.biblioteca = BibliotecaView()
-
-        layout.addWidget(self.biblioteca, 1)
-
-        # Eventos del modo de generación
-        self.modo.currentIndexChanged.connect(
-            self.actualizar_modo
-        )
-
+        fila.addWidget(panel, 10)
+        fila.addWidget(self.biblioteca, 10)
+        self.modo.currentIndexChanged.connect(self.actualizar_modo)
         self.cargar_pistas_referencia()
         self.actualizar_modo()
 
-    def crear_panel_modo(self, layout):
-
-        # Selector del modo de generación
-        fila_modo = QHBoxLayout()
-
-        fila_modo.addWidget(
-            QLabel("Modo de generación:")
-        )
-
+    def crear_instrumental(self, pagina):
+        layout = QVBoxLayout(pagina)
+        layout.setContentsMargins(0, 2, 8, 2)
+        layout.setSpacing(10)
+        campos = QGridLayout()
         self.modo = QComboBox()
+        self.modo.addItem("Nueva pista", "nueva")
+        self.modo.addItem("Continuar pista", "continuar")
+        self.modo.addItem("Por secciones", "secciones")
+        self.duracion = QComboBox()
+        for segundos in (5, 10, 15, 20):
+            self.duracion.addItem(f"{segundos} s", segundos * 256 // 5)
+        self.duracion.setCurrentIndex(2)
+        campos.addWidget(QLabel("Modo"), 0, 0)
+        campos.addWidget(self.modo, 1, 0)
+        self.etiqueta_duracion = QLabel("Duración")
+        campos.addWidget(self.etiqueta_duracion, 0, 1)
+        campos.addWidget(self.duracion, 1, 1)
+        campos.setColumnStretch(0, 3)
+        campos.setColumnStretch(1, 2)
+        layout.addLayout(campos)
 
-        self.modo.addItem(
-            "Nueva pista", "nueva"
-        )
-
-        self.modo.addItem(
-            "Continuar pista", "continuar"
-        )
-
-        self.modo.view().setMouseTracking(True)
-
-        fila_modo.addWidget(self.modo)
-        fila_modo.addStretch()
-
-        layout.addLayout(fila_modo)
-
-        # Panel de audio de referencia
         self.panel_referencia = QWidget()
-
-        referencia_layout = QVBoxLayout(
-            self.panel_referencia
+        referencia = QVBoxLayout(self.panel_referencia)
+        referencia.setContentsMargins(0, 0, 0, 0)
+        referencia.addWidget(QLabel("Pista de referencia"))
+        self.archivo_referencia = SelectorPistas(self.cargar_pistas_referencia)
+        self.archivo_referencia.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
-
-        referencia_layout.setContentsMargins(
-            0, 0, 0, 0
-        )
-
-        referencia_layout.setSpacing(10)
-
-        referencia_layout.addWidget(
-            QLabel("Audio de referencia")
-        )
-
-        # Selector de pistas disponibles en output
-        self.archivo_referencia = SelectorPistas(
-            self.cargar_pistas_referencia
-        )
-
-        self.archivo_referencia.view().setMouseTracking(True)
-        self.archivo_referencia.setMaxVisibleItems(10)
-
-        referencia_layout.addWidget(self.archivo_referencia)
-
-        # Configuración del contexto musical
-        fila_contexto = QHBoxLayout()
-
-        fila_contexto.addWidget(
-            QLabel("Contexto musical:")
-        )
-
+        self.archivo_referencia.setMinimumContentsLength(12)
+        referencia.addWidget(self.archivo_referencia)
+        contexto = QHBoxLayout()
+        contexto.addWidget(QLabel("Usar los últimos"))
         self.contexto = QComboBox()
-
-        self.contexto.addItem("3 segundos", 3)
-        self.contexto.addItem("5 segundos", 5)
-        self.contexto.addItem("10 segundos", 10)
-
+        for segundos in (3, 5, 10):
+            self.contexto.addItem(f"{segundos} s", segundos)
         self.contexto.setCurrentIndex(1)
-
-        self.contexto.view().setMouseTracking(True)
-
-        fila_contexto.addWidget(self.contexto)
-
-        fila_contexto.addWidget(
-            QLabel(
-                "Últimos segundos de la pista original."
-            )
-        )
-
-        fila_contexto.addStretch()
-
-        referencia_layout.addLayout(fila_contexto)
-
+        contexto.addWidget(self.contexto)
+        contexto.addStretch()
+        referencia.addLayout(contexto)
         layout.addWidget(self.panel_referencia)
 
+        self.etiqueta_prompt = QLabel("Descripción musical")
+        self.etiqueta_prompt.setWordWrap(True)
+        layout.addWidget(self.etiqueta_prompt)
+        self.prompt = QTextEdit()
+        self.prompt.setAcceptRichText(False)
+        self.prompt.setMinimumHeight(112)
+        self.prompt.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.prompt.setPlainText(
+            "Dreamy alternative indie pop, warm electric piano, melodic bass, "
+            "clean electric guitar, organic drums."
+        )
+        layout.addWidget(self.prompt, 1)
+
+        self.avanzado = QPushButton("Ajustes avanzados")
+        self.avanzado.setIconSize(QSize(18, 18))
+        self.actualizar_etiqueta_ajustes(False)
+        self.avanzado.setObjectName("avanzado")
+        self.avanzado.setCheckable(True)
+        layout.addWidget(self.avanzado)
+        self.panel_ajustes = QWidget()
+        ajustes = QGridLayout(self.panel_ajustes)
+        ajustes.setContentsMargins(0, 0, 0, 0)
+        self.ajustes = []
+        for indice, (etiqueta, opcion, minimo, maximo, valor) in enumerate((
+            ("Temperatura", "--temperatura", 0.1, 2.0, 1.0),
+            ("Top-k", "--top-k", 0, 2048, 250),
+            ("Guía", "--guia", 1.0, 10.0, 3.0),
+            ("Semilla", "--semilla", -1, 2147483647, -1),
+        )):
+            control = QSpinBox() if isinstance(valor, int) else QDoubleSpinBox()
+            control.setRange(minimo, maximo)
+            control.setValue(valor)
+            if opcion == "--semilla":
+                control.setSpecialValueText("Aleatoria")
+            fila, columna = divmod(indice, 2)
+            ajustes.addWidget(QLabel(etiqueta), fila * 2, columna)
+            ajustes.addWidget(control, fila * 2 + 1, columna)
+            ajustes.setColumnStretch(columna, 1)
+            self.ajustes.append((opcion, control))
+        self.panel_ajustes.hide()
+        self.avanzado.toggled.connect(self.panel_ajustes.setVisible)
+        self.avanzado.toggled.connect(self.actualizar_etiqueta_ajustes)
+        layout.addWidget(self.panel_ajustes)
+
+        self.btn_generar = QPushButton("Generar pista")
+        self.btn_generar.clicked.connect(self.iniciar_generacion)
+        layout.addWidget(self.btn_generar)
+
+    def actualizar_etiqueta_ajustes(self, abierto):
+        self.avanzado.setIcon(icono("subir" if abierto else "bajar", "#B6ABFF", 18))
+        if abierto:
+            self.paginas.currentWidget().ensureWidgetVisible(self.btn_generar)
+
     def actualizar_modo(self):
-
-        continuar = (
-            self.modo.currentData() == "continuar"
-        )
-
-        self.panel_referencia.setVisible(
-            continuar
-        )
-
-        if continuar:
+        modo = self.modo.currentData()
+        self.panel_referencia.setVisible(modo == "continuar")
+        if modo == "continuar":
             self.cargar_pistas_referencia()
-
-        self.btn_generar.setText(
-            "Generar continuación"
-            if continuar
-            else "Generar pista"
+        self.btn_generar.setText({
+            "continuar": "Generar continuación",
+            "nueva": "Generar pista",
+            "secciones": "Generar secciones",
+        }[modo])
+        self.etiqueta_duracion.setText("Por sección" if modo == "secciones" else "Duración")
+        self.etiqueta_prompt.setText(
+            "Descripción por sección · Una por línea, hasta 12"
+            if modo == "secciones" else "Descripción musical"
         )
+        self.prompt.setPlaceholderText("Describe el género, la instrumentación y el ritmo.")
 
     def cargar_pistas_referencia(self):
 
@@ -402,6 +368,12 @@ class GeneradorView(QWidget):
                 str(tokens)
             ]
 
+        if modo == "secciones":
+            argumentos.append("--secciones")
+        for opcion, control in self.ajustes:
+            if opcion != "--semilla" or control.value() >= 0:
+                argumentos.extend((opcion, str(control.value())))
+
         # Validar existencia del motor
         if not script.is_file():
 
@@ -418,9 +390,14 @@ class GeneradorView(QWidget):
 
         self.btn_generar.setEnabled(False)
         self.btn_cancelar.setEnabled(True)
+        self.btn_cancelar.show()
+        self.estado.show()
+        self.progreso.show()
 
         self.prompt.setEnabled(False)
         self.duracion.setEnabled(False)
+        for _, control in self.ajustes:
+            control.setEnabled(False)
 
         self.modo.setEnabled(False)
         self.panel_referencia.setEnabled(False)
@@ -482,10 +459,13 @@ class GeneradorView(QWidget):
     def restaurar_controles(self):
 
         self.btn_generar.setEnabled(True)
-        self.btn_cancelar.setEnabled(False)
+        self.btn_cancelar.hide()
+        self.progreso.hide()
 
         self.prompt.setEnabled(True)
         self.duracion.setEnabled(True)
+        for _, control in self.ajustes:
+            control.setEnabled(True)
 
         self.modo.setEnabled(True)
         self.panel_referencia.setEnabled(True)

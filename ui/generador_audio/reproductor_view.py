@@ -1,7 +1,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, QSize
 
 from PySide6.QtMultimedia import (
     QMediaPlayer,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QFrame
 )
 
+from ui.editor_audio.iconos import icono
 from ui.shared.waveform import (
     Waveform,
     leer_audio,
@@ -44,8 +45,8 @@ class ReproductorView(QDialog):
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(QIcon(str(APP_ICON)))
 
-        self.resize(650, 450)
-        self.setMinimumSize(550, 420)
+        self.resize(650, 580)
+        self.setMinimumWidth(550)
 
         self.setAttribute(
             Qt.WidgetAttribute.WA_DeleteOnClose
@@ -78,23 +79,15 @@ class ReproductorView(QDialog):
         layout = QVBoxLayout(self)
 
         layout.setContentsMargins(25, 25, 25, 25)
-        layout.setSpacing(16)
+        layout.setSpacing(12)
 
         # Encabezado
-        icono = QLabel("♫")
-
-        icono.setObjectName("iconoMusical")
-
-        icono.setFixedSize(75, 75)
-
-        icono.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-
-        layout.addWidget(
-            icono,
-            alignment=Qt.AlignmentFlag.AlignCenter
-        )
+        insignia = QLabel()
+        insignia.setObjectName("iconoMusical")
+        insignia.setFixedSize(68, 68)
+        insignia.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        insignia.setPixmap(icono("audio", "#BEB3FF", 38).pixmap(38, 38))
+        layout.addWidget(insignia, alignment=Qt.AlignmentFlag.AlignCenter)
 
         titulo = QLabel(self.ruta.stem)
 
@@ -180,34 +173,33 @@ class ReproductorView(QDialog):
 
         controles.setSpacing(12)
 
-        self.btn_reiniciar = QPushButton("↺")
-
-        self.btn_reproducir = QPushButton("▶")
-
-        self.btn_pausar = QPushButton("Ⅱ")
-
-        self.btn_detener = QPushButton("■")
-
-        botones = [
-            (self.btn_reiniciar, "Reiniciar"),
-            (self.btn_reproducir, "Reproducir"),
-            (self.btn_pausar, "Pausar"),
-            (self.btn_detener, "Detener")
-        ]
+        self.btn_reiniciar = QPushButton()
+        self.btn_reproducir = QPushButton()
+        self.btn_detener = QPushButton()
+        self.icono_play = icono("reproducir", "#FFFFFF", 28)
+        self.icono_pausa = icono("pausar", "#FFFFFF", 28)
+        self.btn_reproducir.setObjectName("controlPrincipal")
+        self.btn_reproducir.setFixedSize(56, 56)
+        self.btn_reproducir.setIconSize(QSize(28, 28))
+        self.btn_reiniciar.setIcon(icono("reiniciar", "#E6EAF8", 22))
+        self.btn_detener.setIcon(icono("detener", "#E6EAF8", 22))
 
         controles.addStretch()
-
-        for boton, tooltip in botones:
-
-            boton.setFixedSize(48, 48)
-            boton.setToolTip(tooltip)
-
+        for boton, ayuda in (
+            (self.btn_reiniciar, "Reproducir desde el inicio"),
+            (self.btn_detener, "Detener"),
+        ):
             boton.setObjectName("controlAudio")
+            boton.setFixedSize(42, 42)
+            boton.setIconSize(QSize(22, 22))
+            boton.setToolTip(ayuda)
+            boton.setAccessibleName(ayuda)
 
+        for boton in (self.btn_reiniciar, self.btn_reproducir, self.btn_detener):
+            boton.setAutoDefault(False)
+            boton.setCursor(Qt.CursorShape.PointingHandCursor)
             controles.addWidget(boton)
-
         controles.addStretch()
-
         layout.addLayout(controles)
 
         # Volumen
@@ -252,13 +244,8 @@ class ReproductorView(QDialog):
 
     def conectar_eventos(self):
 
-        self.btn_reproducir.clicked.connect(
-            self.reproductor.play
-        )
-
-        self.btn_pausar.clicked.connect(
-            self.reproductor.pause
-        )
+        self.btn_reproducir.clicked.connect(self.alternar_reproduccion)
+        self.actualizar_estado(self.reproductor.playbackState())
 
         self.btn_detener.clicked.connect(
             self.detener
@@ -354,6 +341,12 @@ class ReproductorView(QDialog):
 
         self.lbl_volumen.setText(f"{valor}%")
 
+    def alternar_reproduccion(self):
+        if self.reproductor.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self.reproductor.pause()
+        else:
+            self.reproductor.play()
+
     def reiniciar(self):
 
         self.reproductor.setPosition(0)
@@ -377,13 +370,10 @@ class ReproductorView(QDialog):
             estado == estados.PlayingState
         )
 
-        self.btn_reproducir.setEnabled(
-            not reproduciendo
-        )
-
-        self.btn_pausar.setEnabled(
-            reproduciendo
-        )
+        accion = "Pausar" if reproduciendo else "Reproducir"
+        self.btn_reproducir.setIcon(self.icono_pausa if reproduciendo else self.icono_play)
+        self.btn_reproducir.setToolTip(accion)
+        self.btn_reproducir.setAccessibleName(accion)
 
         if reproduciendo:
 
@@ -427,9 +417,7 @@ class ReproductorView(QDialog):
 
             QLabel#iconoMusical {
                 background-color: #34305C;
-                color: #A89AFF;
                 border-radius: 18px;
-                font-size: 42px;
             }
 
             QLabel#tituloPista {
@@ -454,21 +442,26 @@ class ReproductorView(QDialog):
                 border-radius: 8px;
             }
 
-            QPushButton#controlAudio {
+            QPushButton#controlAudio, QPushButton#controlPrincipal {
+                background-color: #292F3F;
+                border: 1px solid #404960;
+                border-radius: 21px;
+                padding: 0;
+            }
+
+            QPushButton#controlAudio:hover { background-color: #40495E; }
+            QPushButton#controlAudio:pressed { background-color: #222837; }
+
+            QPushButton#controlPrincipal {
                 background-color: #7165C8;
-                color: white;
-                border-radius: 24px;
-                font-size: 20px;
-                padding: 0px;
+                border-color: #9387EE;
+                border-radius: 28px;
             }
 
-            QPushButton#controlAudio:hover {
-                background-color: #897DDF;
-            }
-
-            QPushButton#controlAudio:disabled {
-                background-color: #303645;
-                color: #727B8D;
+            QPushButton#controlPrincipal:hover { background-color: #8679DD; }
+            QPushButton#controlPrincipal:pressed { background-color: #584EA9; }
+            QPushButton#controlAudio:focus, QPushButton#controlPrincipal:focus {
+                border: 2px solid #D1CAFF;
             }
 
             QPushButton#botonCerrar {

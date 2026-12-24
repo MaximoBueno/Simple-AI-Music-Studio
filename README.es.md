@@ -83,7 +83,7 @@ python main.py
 ```
 ## Inicio rápido
 
-1. Abre **Generador musical**, elige **Nueva pista**, escribe una descripción, selecciona la duración y pulsa **Generar pista**.
+1. Abre **Crear música** → **Instrumental**, elige **Nueva pista**, escribe una descripción, selecciona la duración y pulsa **Generar pista**.
 2. Para extender una pista, cambia al modo de continuación, selecciona una referencia de la biblioteca y elige la duración del contexto. El nuevo tramo aparece como un WAV independiente.
 3. Abre **Editor musical** y usa **Agregar a composición** para incorporar una pista de la biblioteca o **Importar WAV** para añadir un archivo externo. Organiza los clips en la línea de tiempo.
 4. Pulsa **Exportar WAV** para guardar la mezcla en `exports/`.
@@ -91,6 +91,12 @@ python main.py
 **Ejemplo de prompt**
 
 > Dreamy indie pop instrumental with warm electric piano, melodic bass, clean guitar, and a laid-back drum groove.
+
+### Generación avanzada y voces
+
+- En **Por secciones**, escribe una descripción por línea. La duración seleccionada se aplica a cada sección. La temperatura, top-k, la guía y la semilla también funcionan con pistas nuevas y continuaciones.
+- Usa **Guardar proyecto** y **Abrir proyecto** para conservar los clips editables y los ajustes de mezcla. Conserva los WAV de origen junto al proyecto o en sus rutas originales.
+- En **Crear música** → **Voz y melodía**, propón un estribillo original o escribe tu letra, separa las sílabas con guiones y ajusta el BPM y la tonalidad al instrumental. Exporta la partitura USTX, ábrela en OpenUtau, selecciona un banco de voz y un fonemizador compatibles y renderiza un WAV. Importa el WAV en el punto de inicio que quieras para mezclarlo en su propia pista. OpenUtau y el banco de voz se instalan por separado. [Guía de OpenUtau](https://openutau.com/) · [DiffSinger](https://github.com/openvpi/DiffSinger)
 
 ## Estructura del proyecto
 
@@ -109,8 +115,7 @@ Simple-AI-Music-Studio/
 ## Próximas mejoras
 
 - Fundidos, transiciones entre clips, ecualización y otros efectos de audio.
-- Parámetros avanzados de generación y composición por secciones.
-- Guardado y apertura de proyectos, generación vocal y modelos adicionales.
+- Renderizado vocal neuronal integrado, alineación vocal automática y modelos adicionales.
 - Ejecutable e instalador para Windows.
 
 ## Solución de problemas

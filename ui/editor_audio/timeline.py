@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.editor_audio.clip_audio import ClipAudioItem
+from ui.editor_audio.iconos import icono
 
 
 class Timeline(QGraphicsView):
@@ -24,7 +25,7 @@ class Timeline(QGraphicsView):
     posicion_solicitada = Signal(float)
 
     ALTO_REGLA = 32
-    ALTO_PISTA = 92
+    ALTO_PISTA = 100
 
     def __init__(self, motor, parent=None):
 
@@ -43,7 +44,9 @@ class Timeline(QGraphicsView):
 
         self.items_audio = {}
 
-        self.setMinimumHeight(300)
+        self.setMinimumHeight(160)
+        self.icono_vacio = icono("audio", "#B3A8FF", 34)
+        self.setAccessibleName("Línea de tiempo multipista")
 
         self.setRenderHint(
             QPainter.RenderHint.Antialiasing
@@ -81,7 +84,7 @@ class Timeline(QGraphicsView):
         return (
             self.ALTO_REGLA
             + pista * self.ALTO_PISTA
-            + 8
+            + 19
         )
 
     def pista_desde_y(self, y):
@@ -257,11 +260,11 @@ class Timeline(QGraphicsView):
                 int(y + self.ALTO_PISTA)
             )
 
-            painter.setPen(QColor("#8993A5"))
+            painter.setPen(QColor("#A9B3C9"))
 
             painter.drawText(
                 8,
-                int(y + 13),
+                int(y + 14),
                 f"Pista {pista + 1}"
             )
 
@@ -319,6 +322,23 @@ class Timeline(QGraphicsView):
             )
 
     def drawForeground(self, painter, rect):
+
+        if not self.motor.clips:
+            painter.save()
+            painter.resetTransform()
+            zona = self.viewport().rect().adjusted(0, self.ALTO_REGLA, 0, 0)
+            centro = zona.center()
+            self.icono_vacio.paint(painter, centro.x() - 17, centro.y() - 36, 34, 34)
+            fuente = painter.font()
+            fuente.setBold(True)
+            fuente.setPixelSize(15)
+            painter.setFont(fuente)
+            painter.setPen(QColor("#DCE1F3"))
+            painter.drawText(
+                zona.translated(0, 15), Qt.AlignmentFlag.AlignCenter,
+                "Agrega tu primer clip"
+            )
+            painter.restore()
 
         x = int(
             self.posicion_reproduccion

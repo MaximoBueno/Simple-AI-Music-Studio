@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QSize
 
 from PySide6.QtWidgets import (
     QWidget,
@@ -11,11 +11,13 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QMessageBox
 )
 
 from engine.config import OUTPUT_DIR
 
+from ui.editor_audio.iconos import icono
 from ui.shared.waveform import (
     Waveform,
     leer_audio,
@@ -23,6 +25,20 @@ from ui.shared.waveform import (
 )
 
 from ui.generador_audio.reproductor_view import ReproductorView
+
+
+class NombrePista(QLabel):
+    def __init__(self, nombre):
+        super().__init__()
+        self.nombre = nombre
+        self.setObjectName("nombrePista")
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self.setText(self.fontMetrics().elidedText(
+            self.nombre, Qt.TextElideMode.ElideMiddle, self.contentsRect().width()
+        ))
 
 
 class TarjetaPista(QFrame):
@@ -38,7 +54,7 @@ class TarjetaPista(QFrame):
 
         self.setObjectName("tarjetaPista")
 
-        self.setMinimumHeight(100)
+        self.setMinimumHeight(88)
 
         self.setCursor(
             Qt.CursorShape.PointingHandCursor
@@ -50,32 +66,23 @@ class TarjetaPista(QFrame):
 
         layout = QHBoxLayout(self)
 
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(15)
+        layout.setContentsMargins(12, 9, 12, 9)
+        layout.setSpacing(10)
 
         # Icono
-        icono = QLabel("♫")
-
-        icono.setObjectName("iconoPista")
-
-        icono.setFixedSize(48, 48)
-
-        icono.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-
-        layout.addWidget(icono)
+        insignia = QLabel()
+        insignia.setObjectName("iconoPista")
+        insignia.setFixedSize(34, 34)
+        insignia.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        insignia.setPixmap(icono("audio", "#BEB3FF", 22).pixmap(22, 22))
+        layout.addWidget(insignia)
 
         # Información musical
         informacion = QVBoxLayout()
 
         informacion.setSpacing(5)
 
-        nombre = QLabel(self.ruta.stem)
-
-        nombre.setObjectName("nombrePista")
-
-        nombre.setWordWrap(True)
+        nombre = NombrePista(self.ruta.stem)
 
         nombre.setToolTip(self.ruta.name)
 
@@ -134,7 +141,10 @@ class TarjetaPista(QFrame):
         layout.addLayout(detalles)
 
         # Botón de reproducción
-        boton = QPushButton("▶")
+        boton = QPushButton()
+        boton.setIcon(icono("reproducir", "#FFFFFF", 22))
+        boton.setIconSize(QSize(22, 22))
+        boton.setAccessibleName(f"Escuchar {self.ruta.stem}")
 
         boton.setObjectName("reproducirPista")
 
@@ -202,9 +212,8 @@ class BibliotecaView(QWidget):
         encabezado.addLayout(informacion)
         encabezado.addStretch()
 
-        self.btn_actualizar = QPushButton(
-            "↻  Actualizar"
-        )
+        self.btn_actualizar = QPushButton(icono("actualizar", "#E6EAF2", 18), "Actualizar")
+        self.btn_actualizar.setIconSize(QSize(18, 18))
 
         self.btn_actualizar.setObjectName(
             "actualizarBiblioteca"
@@ -330,7 +339,7 @@ class BibliotecaView(QWidget):
 
         self.cache_audio = cache_actual
 
-        texto = f"{cantidad} pistas disponibles"
+        texto = "1 pista disponible" if cantidad == 1 else f"{cantidad} pistas disponibles"
 
         if errores:
 
@@ -341,8 +350,7 @@ class BibliotecaView(QWidget):
         if cantidad == 0:
 
             mensaje = QLabel(
-                "No hay pistas disponibles.\n"
-                "Genera una nueva pista musical."
+                "Aquí aparecerán las pistas que generes."
             )
 
             mensaje.setAlignment(
@@ -353,6 +361,7 @@ class BibliotecaView(QWidget):
                 "color: #8993A5; padding: 30px;"
             )
 
+            mensaje.setWordWrap(True)
             self.lista_layout.addWidget(mensaje)
 
         self.lista_layout.addStretch()
@@ -423,14 +432,12 @@ class BibliotecaView(QWidget):
                 border: 1px solid #7165C8;
             }
 
-            QFrame#tarjetaPista QLabel {
+            QFrame#tarjetaPista QLabel, QFrame#tarjetaPista Waveform {
                 background-color: transparent;
             }
 
-            QLabel#iconoPista {
+            QFrame#tarjetaPista QLabel#iconoPista {
                 background-color: #34305C;
-                color: #A89AFF;
-                font-size: 28px;
                 border-radius: 9px;
             }
 
@@ -459,14 +466,15 @@ class BibliotecaView(QWidget):
             QPushButton#reproducirPista {
                 background-color: #7165C8;
                 border-radius: 19px;
-                color: white;
-                font-size: 16px;
                 padding: 0px;
             }
 
             QPushButton#reproducirPista:hover {
                 background-color: #897DDF;
             }
+
+            QPushButton#reproducirPista:pressed { background-color: #554DA2; }
+            QPushButton#reproducirPista:focus { border: 2px solid #DFDAFF; }
 
             QPushButton#actualizarBiblioteca {
                 background-color: #303645;
